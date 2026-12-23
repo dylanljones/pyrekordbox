@@ -34,6 +34,11 @@ RATING_MAPPING = bidict.bidict({"0": 0, "51": 1, "102": 2, "153": 3, "204": 4, "
 NODE_KEYTYPE_MAPPING = bidict.bidict({"0": "TrackID", "1": "Location"})
 
 
+def _encode_rating(value: Any) -> str:
+    """Return the XML value of a rating of 0 to 5 and any other value as a string."""
+    return RATING_MAPPING.inv.get(value, str(value))
+
+
 class XmlElementNotInitializedError(Exception):
     """Raised when an XML element is not initialized."""
 
@@ -522,7 +527,7 @@ class Track(AbstractElement):
         "Location": decode_path,
     }
 
-    SETTERS = {"Rating": RATING_MAPPING.inv.get, "Location": encode_path}  # noqa
+    SETTERS = {"Rating": _encode_rating, "Location": encode_path}  # noqa
 
     def __init__(
         self,
@@ -540,7 +545,7 @@ class Track(AbstractElement):
         for key, val in kwargs.items():
             if key not in self.ATTRIBS:
                 raise XmlAttributeKeyError(self.__class__, key, self.ATTRIBS)
-            attrib[key] = str(val)
+            attrib[key] = _encode_rating(val) if key == "Rating" else str(val)
         element = xml.SubElement(parent, self.TAG, attrib=attrib)
         if element is None:
             raise RuntimeError("XML element is not initialized!")
