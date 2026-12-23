@@ -507,6 +507,24 @@ def test_update_track_count():
     assert xml.num_tracks == 0
 
 
+@pytest.mark.parametrize(
+    "rating, raw", [(0, "0"), (1, "51"), (2, "102"), (3, "153"), (4, "204"), (5, "255")]
+)
+def test_add_track_rating(rating, raw):
+    xml = RekordboxXml()
+    track = xml.add_track("C:/path/to/file1.wav", Rating=rating)
+    assert track["Rating"] == rating
+    assert track._element.attrib["Rating"] == raw
+
+
+def test_rating_raw_value():
+    xml = RekordboxXml()
+    track = xml.add_track("C:/path/to/file1.wav", Rating=255)
+    assert track["Rating"] == 5
+    track["Rating"] = 255
+    assert track["Rating"] == 5
+
+
 def test_add_tempo():
     xml = RekordboxXml()
     track = xml.add_track("C:/path/to/file1.wav")
