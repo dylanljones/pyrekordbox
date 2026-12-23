@@ -4,6 +4,7 @@
 
 import os
 import shutil
+import sqlite3
 import struct
 import tempfile
 from datetime import datetime, timezone
@@ -21,6 +22,7 @@ from pyrekordbox.anlz import AnlzFile
 from pyrekordbox.masterdb import models
 from pyrekordbox.masterdb.models import datetime_to_str, string_to_datetime
 from pyrekordbox.masterdb.smartlist import LogicalOperator, Operator, Property, SmartList
+from pyrekordbox.onelibrary import OneLibrary
 from pyrekordbox.utils import path_variants, to_posix_path
 
 TEST_ROOT = Path(__file__).parent.parent / ".testdata"
@@ -115,6 +117,30 @@ def test_unlock_rekordbox_database():
     db = MasterDatabase(LOCKED, unlock=True)
     db.session.execute(text("SELECT name FROM sqlite_master WHERE type='table';"))
     db.close()
+
+
+@mark.parametrize("handler", [MasterDatabase, OneLibrary])
+def test_close_releases_database_file(handler, tmp_path):
+    """Reopening after close must read the file on disk, not a pooled connection."""
+    path, replacement = tmp_path / "master.db", tmp_path / "replacement.db"
+    shutil.copy(UNLOCKED, path)
+    shutil.copy(UNLOCKED, replacement)
+    con = sqlite3.connect(replacement)
+    con.execute("PRAGMA user_version = 42")
+    con.commit()
+    con.close()
+
+    db = handler(path, unlock=False)
+    assert db.session.execute(text("PRAGMA user_version")).scalar() == 0
+    db.close()
+
+    os.replace(replacement, path)
+
+    db.open()
+    try:
+        assert db.session.execute(text("PRAGMA user_version")).scalar() == 42
+    finally:
+        db.close()
 
 
 def test_close_open():
