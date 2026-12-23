@@ -215,7 +215,7 @@ class MasterDatabase:
             self.registry.clear_buffer()
 
     def close(self) -> None:
-        """Close the currently active session."""
+        """Close the currently active session and release the database file."""
         if self.session is None:
             raise SessionNotInitializedError()
         for key in self._events:
@@ -223,6 +223,8 @@ class MasterDatabase:
         self.registry.clear_buffer()
         self.session.close()
         self.session = None
+        # Closing the session only returns the connection to the pool of the engine
+        self.engine.dispose()
 
     def __enter__(self) -> "MasterDatabase":
         return self
